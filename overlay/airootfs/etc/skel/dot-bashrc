@@ -1,0 +1,6 @@
+[[ $- != *i* ]] && return
+alias ls='ls --color=auto'
+alias ll='ls -lah'
+alias grep='grep --color=auto'
+PS1='\[\e[38;5;208m\]\u@mcfest\[\e[0m\] \[\e[1m\]\w\[\e[0m\] \$ '
+[[ -f /usr/share/bash-completion/bash_completion ]] && . /usr/share/bash-completion/bash_completion

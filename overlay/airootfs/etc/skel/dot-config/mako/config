@@ -1,0 +1,9 @@
+background-color=#202020f0
+text-color=#ffffff
+border-color=#ff8a00
+border-size=1
+border-radius=8
+font=Inter 11
+default-timeout=5000
+anchor=bottom-right
+margin=12,12,60,12

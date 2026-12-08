@@ -1,0 +1,11 @@
+#!/bin/sh
+if [ -f /usr/share/backgrounds/mcfest-wallpaper ]; then
+  swaybg -i /usr/share/backgrounds/mcfest-wallpaper -m fill &
+else
+  swaybg -c '#101010' &
+fi
+/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+mako &
+waybar &
+nm-applet &
+xdg-user-dirs-update &

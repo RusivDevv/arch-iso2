@@ -1,0 +1,14 @@
+[Unit]
+Description=MCFestOS canli oturum kullanicisi
+Before=getty@tty1.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/bin/locale-gen
+ExecStart=/usr/bin/bash -c 'id mcfest >/dev/null 2>&1 || { useradd -m -G wheel,video,audio,input,storage -s /bin/bash mcfest && passwd -d mcfest; }'
+ExecStartPost=-/usr/bin/gtk-update-icon-cache -f /usr/share/icons/Win11
+
+[Install]
+WantedBy=multi-user.target

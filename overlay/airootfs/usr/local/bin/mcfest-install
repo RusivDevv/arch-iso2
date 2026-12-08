@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# MCFestOS basit kurucu — diski TAMAMEN siler. Once sanal makinede dene!
+set -euo pipefail
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+
+echo "=== MCFestOS Kurulum ==="
+ping -c1 -W3 archlinux.org >/dev/null 2>&1 || { echo "İnternet yok. Kablo tak veya nmtui ile wifi bağlan, sonra tekrar çalıştır."; exit 1; }
+
+lsblk -dpno NAME,SIZE,MODEL | grep -v '^/dev/\(loop\|sr\)' || true
+read -rp "Hedef disk (örn /dev/sda): " DISK
+[[ -b $DISK ]] || { echo "Disk bulunamadı: $DISK"; exit 1; }
+read -rp "$DISK üzerindeki HER ŞEY silinecek. Onay için EVET yaz: " ok
+[[ $ok == EVET ]] || { echo "İptal."; exit 1; }
+
+read -rp "Kullanıcı adı: " USERNAME
+[[ $USERNAME =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "Geçersiz kullanıcı adı (küçük harf/rakam)."; exit 1; }
+read -rsp "Şifre: " PASS; echo
+read -rsp "Şifre (tekrar): " PASS2; echo
+[[ $PASS == "$PASS2" && -n $PASS ]] || { echo "Şifreler uyuşmuyor."; exit 1; }
+read -rp "Bilgisayar adı [mcfestos]: " HOST; HOST=${HOST:-mcfestos}
+
+P=$DISK
+[[ $DISK == *nvme* || $DISK == *mmcblk* ]] && P=${DISK}p
+UEFI=0; [[ -d /sys/firmware/efi ]] && UEFI=1
+
+echo "==> Disk hazırlanıyor ($([[ $UEFI == 1 ]] && echo UEFI/GPT || echo BIOS/MBR))"
+swapoff -a || true
+umount -R /mnt 2>/dev/null || true
+wipefs -af "$DISK"
+if [[ $UEFI == 1 ]]; then
+  parted -s "$DISK" mklabel gpt mkpart ESP fat32 1MiB 513MiB set 1 esp on mkpart root ext4 513MiB 100%
+  partprobe "$DISK"; sleep 2
+  mkfs.fat -F32 "${P}1"; mkfs.ext4 -F "${P}2"
+  mount "${P}2" /mnt; mkdir -p /mnt/boot; mount "${P}1" /mnt/boot
+else
+  parted -s "$DISK" mklabel msdos mkpart primary ext4 1MiB 100% set 1 boot on
+  partprobe "$DISK"; sleep 2
+  mkfs.ext4 -F "${P}1"
+  mount "${P}1" /mnt
+fi
+
+echo "==> Paketler indiriliyor (internet hızına göre uzun sürebilir)"
+mapfile -t PKGS < /usr/share/mcfest/target-packages.txt
+pacstrap -K -C /usr/share/mcfest/pacman.conf /mnt "${PKGS[@]}"
+genfstab -U /mnt >> /mnt/etc/fstab
+
+echo "==> MCFestOS ayarları"
+sed -i '/^#\[multilib\]/{s/^#//;n;s/^#//}' /mnt/etc/pacman.conf
+mkdir -p /mnt/etc/skel /mnt/etc/binfmt.d /mnt/etc/sudoers.d
+cp -a /etc/skel/. /mnt/etc/skel/
+cp /etc/binfmt.d/wine.conf /mnt/etc/binfmt.d/
+cp /etc/vconsole.conf /etc/locale.conf /etc/locale.gen /mnt/etc/
+echo "$HOST" > /mnt/etc/hostname
+[[ -d /usr/share/icons/Win11 ]] && cp -a /usr/share/icons/Win11 /mnt/usr/share/icons/
+[[ -f /usr/share/backgrounds/mcfest-wallpaper ]] && { mkdir -p /mnt/usr/share/backgrounds; cp /usr/share/backgrounds/mcfest-wallpaper /mnt/usr/share/backgrounds/; }
+echo '%wheel ALL=(ALL:ALL) ALL' > /mnt/etc/sudoers.d/10-wheel
+chmod 440 /mnt/etc/sudoers.d/10-wheel
+mkdir -p /mnt/etc/systemd/system/getty@tty1.service.d
+cat > /mnt/etc/systemd/system/getty@tty1.service.d/autologin.conf <<EOT
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $USERNAME --noclear %I \$TERM
+EOT
+
+arch-chroot /mnt ln -sf /usr/share/zoneinfo/Europe/Istanbul /etc/localtime
+arch-chroot /mnt locale-gen
+arch-chroot /mnt useradd -m -G wheel,video,audio,input,storage -s /bin/bash "$USERNAME"
+printf '%s:%s\n' "$USERNAME" "$PASS" | arch-chroot /mnt chpasswd
+arch-chroot /mnt passwd -l root
+if [[ $USERNAME != mcfest ]]; then
+  grep -rl '/home/mcfest' "/mnt/home/$USERNAME/.config" 2>/dev/null | xargs -r sed -i "s#/home/mcfest#/home/$USERNAME#g"
+fi
+arch-chroot /mnt systemctl enable NetworkManager
+arch-chroot /mnt gtk-update-icon-cache -f /usr/share/icons/Win11 2>/dev/null || true
+
+echo "==> Önyükleyici"
+if [[ $UEFI == 1 ]]; then
+  arch-chroot /mnt grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=MCFestOS --removable
+else
+  arch-chroot /mnt grub-install --target=i386-pc "$DISK"
+fi
+arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
+
+umount -R /mnt
+echo "Kurulum bitti. ISO'yu çıkarıp 'reboot' yaz."

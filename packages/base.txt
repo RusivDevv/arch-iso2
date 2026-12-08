@@ -1,0 +1,9 @@
+# Sadece kurulan sistem icin (ISO'da zaten var)
+base
+linux
+linux-firmware
+intel-ucode
+grub
+efibootmgr
+dosfstools
+e2fsprogs

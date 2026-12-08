@@ -1,0 +1,41 @@
+{
+  "layer": "top",
+  "position": "bottom",
+  "height": 48,
+  "spacing": 6,
+  "modules-left": [],
+  "modules-center": ["image#start", "wlr/taskbar"],
+  "modules-right": ["tray", "pulseaudio", "network", "clock"],
+
+  "image#start": {
+    "path": "/home/mcfest/.config/mcfest/start.svg",
+    "size": 28,
+    "tooltip": false,
+    "on-click": "fuzzel"
+  },
+  "wlr/taskbar": {
+    "format": "{icon}",
+    "icon-size": 26,
+    "tooltip-format": "{title}",
+    "on-click": "minimize-raise",
+    "on-click-middle": "close",
+    "on-click-right": "close"
+  },
+  "tray": { "icon-size": 18, "spacing": 10 },
+  "pulseaudio": {
+    "format": "Ses {volume}%",
+    "format-muted": "Sessiz",
+    "on-click": "pavucontrol"
+  },
+  "network": {
+    "format-wifi": "Wi-Fi",
+    "format-ethernet": "Ağ",
+    "format-disconnected": "Bağlantı yok",
+    "tooltip-format": "{ifname}: {ipaddr}",
+    "on-click": "nm-connection-editor"
+  },
+  "clock": {
+    "format": "{:%H:%M}\n{:%d.%m.%Y}",
+    "tooltip-format": "{calendar}"
+  }
+}
