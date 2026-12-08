@@ -12,7 +12,7 @@ jobs:
         run: pacman -Syu --noconfirm archiso git rsync
       - uses: actions/checkout@v4
       - name: ISO uret
-        run: ./build.sh
+        run: bash ./build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: mcfestos-iso
